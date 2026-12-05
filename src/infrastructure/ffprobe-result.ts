@@ -7,6 +7,7 @@ export interface FfprobeStream {
 export interface FfprobeDocument {
   readonly format?: {
     readonly format_name?: string
+    readonly duration?: string | number
     readonly tags?: Readonly<Record<string, string>>
   }
   readonly streams?: readonly FfprobeStream[]
@@ -41,6 +42,14 @@ export const streamsOf = (document: FfprobeDocument): readonly FfprobeStream[] =
 export const primaryAudioCodec = (document: FfprobeDocument): string | undefined => {
   const codec = streamsOf(document).find((stream) => stream.codec_type === 'audio')?.codec_name
   return typeof codec === 'string' && codec.trim() ? codec.trim() : undefined
+}
+
+/** Returns FFprobe's format duration only when it is a finite non-negative number. */
+export const formatDuration = (document: FfprobeDocument): number | undefined => {
+  const value = document.format?.duration
+  const duration =
+    typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN
+  return Number.isFinite(duration) && duration >= 0 ? duration : undefined
 }
 
 /**

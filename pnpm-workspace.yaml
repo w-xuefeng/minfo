@@ -10,7 +10,9 @@ strictDepBuilds: true
 allowBuilds: {}
 saveExact: true
 overrides:
-  glob: 14.0.2
-  minimatch: 11.0.1
+  cross-spawn: 7.1.2
+  glob: 14.0.7
+  minimatch: 11.0.10
+  ws: 8.23.1
 audit:
   level: low

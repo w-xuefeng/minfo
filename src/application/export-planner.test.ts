@@ -74,6 +74,112 @@ describe('buildExportPlan', () => {
     expect(plan.outputFileName).toBe('output.aac')
   })
 
+  it('turns a valid trim into a re-encoded, fingerprinted export interval', () => {
+    const source = item({
+      technical: {
+        extension: 'mp3',
+        mime: 'audio/mpeg',
+        container: 'MP3',
+        codec: 'MP3',
+        duration: 180,
+        tagTypes: ['ID3v2.4'],
+      },
+    })
+    const plan = buildExportPlan(
+      source,
+      {
+        format: 'original',
+        quality: 'high',
+        outputBaseName: 'output',
+        allowOverwrite: false,
+        trim: { enabled: true, startTime: '00:10', endTime: '00:40' },
+      },
+      runtime,
+    )
+
+    expect(plan.requiresTranscode).toBe(true)
+    expect(plan.trim).toEqual({ startSeconds: 10, endSeconds: 40, durationSeconds: 30 })
+    expect(plan.risks).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'audio-trim' })]),
+    )
+    expect(plan.risks.find((risk) => risk.id === 'audio-trim')?.description).toContain('截取')
+    expect(plan.risks.find((risk) => risk.id === 'transcode')?.description).toContain(
+      '截取边界',
+    )
+  })
+
+  it('preserves a fractional source endpoint for the enabled default range', () => {
+    const source = item({
+      technical: {
+        extension: 'mp3',
+        mime: 'audio/mpeg',
+        container: 'MP3',
+        codec: 'MP3',
+        duration: 125.9,
+        tagTypes: ['ID3v2.4'],
+      },
+    })
+    const plan = buildExportPlan(
+      source,
+      {
+        format: 'original',
+        quality: 'high',
+        outputBaseName: 'output',
+        allowOverwrite: false,
+        trim: {
+          enabled: true,
+          startTime: '00:00',
+          endTime: '02:05',
+          endAtSourceEnd: true,
+        },
+      },
+      runtime,
+    )
+
+    expect(plan.trim).toEqual({ startSeconds: 0, endSeconds: 125.9, durationSeconds: 125.9 })
+  })
+
+  it('blocks an invalid trim but treats a zero-length interval as a full export', () => {
+    const source = item({
+      technical: {
+        extension: 'mp3',
+        mime: 'audio/mpeg',
+        container: 'MP3',
+        codec: 'MP3',
+        duration: 30,
+        tagTypes: ['ID3v2.4'],
+      },
+    })
+    const invalid = buildExportPlan(
+      source,
+      {
+        format: 'original',
+        quality: 'high',
+        outputBaseName: 'output',
+        allowOverwrite: false,
+        trim: { enabled: true, startTime: '00:31', endTime: '00:31' },
+      },
+      runtime,
+    )
+    const empty = buildExportPlan(
+      source,
+      {
+        format: 'original',
+        quality: 'high',
+        outputBaseName: 'output',
+        allowOverwrite: false,
+        trim: { enabled: true, startTime: '00:20', endTime: '00:20' },
+      },
+      runtime,
+    )
+
+    expect(invalid.runnable).toBe(false)
+    expect(invalid.trimValidationError).toContain('开始时间不能超过')
+    expect(empty.runnable).toBe(true)
+    expect(empty.trim).toBeUndefined()
+    expect(empty.requiresTranscode).toBe(false)
+  })
+
   it('requires acknowledgement before M4A drops a lyrics language identity or secondary slots', () => {
     const draft = {
       ...emptyDraft(),

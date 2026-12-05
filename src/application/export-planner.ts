@@ -5,6 +5,7 @@ import {
   getRequestedOutputExtension,
   getResolvedFormat,
 } from '@/domain/format'
+import { formatAudioTime, validateAudioTrim } from '@/domain/audio-trim'
 import { parseLyricsPreview } from '@/domain/lrc'
 import { lyricsFormatLimitations } from '@/domain/lyrics'
 import {
@@ -96,6 +97,9 @@ export const buildExportPlan = (
 ): ExportPlan => {
   const source = sourceFormat(item)
   const resolved = request.format === 'original' ? source : getResolvedFormat(request.format)
+  const trimValidation = validateAudioTrim(request.trim, item.technical?.duration)
+  const trim = trimValidation.range
+  const trimValidationError = trimValidation.error
   const requestedExtension =
     request.format === 'original'
       ? (source ?? getRequestedOutputExtension(request, item.identity.name))
@@ -103,7 +107,7 @@ export const buildExportPlan = (
   const outputBaseName = request.outputBaseName || defaultOutputBaseName(item.identity.name)
   const outputFileName = formatOutputFileName(outputBaseName, requestedExtension ?? 'audio')
   const risks: ExportRisk[] = []
-  const requiresTranscode = Boolean(resolved && (!source || source !== resolved))
+  const requiresTranscode = Boolean(resolved && (!source || source !== resolved || trim))
   const outputVerification = resolved ? outputVerificationCapabilityFor(resolved) : null
   const hasSynchronisedLyrics = item.nativeTags.some(isSynchronisedLyricsSourceTag)
   const hasUnverifiedNativeMetadata = item.nativeTags.some(
@@ -139,6 +143,19 @@ export const buildExportPlan = (
     ? lyricsFormatLimitations(resolved, item.draft.lyricsSlots)
     : []
 
+  if (trimValidationError) {
+    risks.push(risk('audio-trim-invalid', 'audio-trim', '截取范围无效', trimValidationError))
+  } else if (trim) {
+    risks.push(
+      risk(
+        'audio-trim',
+        'audio-trim',
+        '将截取音频片段',
+        `将导出 ${formatAudioTime(trim.startSeconds)} 到 ${formatAudioTime(trim.endSeconds)} 的 ${formatAudioTime(trim.durationSeconds)} 片段。为保证截取边界，音频会重新编码。`,
+      ),
+    )
+  }
+
   if (!source) {
     risks.push(
       risk(
@@ -169,7 +186,9 @@ export const buildExportPlan = (
         'transcode',
         'transcode',
         '将重新编码音频',
-        '格式转换会创建新编码音频。采样率和声道会尽量保持，目标无法表达时会在执行前再次说明。',
+        trim
+          ? '为保证截取边界，音频会重新编码。采样率和声道会尽量保持，目标无法表达时会在执行前再次说明。'
+          : '格式转换会创建新编码音频。采样率和声道会尽量保持，目标无法表达时会在执行前再次说明。',
         true,
       ),
     )
@@ -182,6 +201,18 @@ export const buildExportPlan = (
         'transcode',
         '无损音频将转换为有损 MP3',
         '当前 M4A 被探测为无损音频。导出 MP3 不可逆。',
+        true,
+      ),
+    )
+  }
+
+  if (source === 'm4a' && item.technical?.lossless && resolved === 'm4a' && trim) {
+    risks.push(
+      risk(
+        'lossless-trim-to-aac',
+        'transcode',
+        '无损 M4A 截取将转换为有损 AAC',
+        '当前浏览器 M4A 截取路径需要重新编码为 AAC；源文件不会被修改，但新副本不再保持 ALAC 无损音频。',
         true,
       ),
     )
@@ -369,18 +400,22 @@ export const buildExportPlan = (
   // A browser export always creates a new file. Lossy or unverifiable metadata
   // is therefore a confirmation gate, not an execution blocker. Only the lack
   // of a concrete browser target or runtime makes the plan impossible to run.
-  const runnable = Boolean(resolved && runtime.state === 'ready')
+  const runnable = Boolean(resolved && runtime.state === 'ready' && !trimValidationError)
   const requestedFormat =
     request.format === 'original' ? (source ?? 'original') : request.format
-  const summary = !resolved
-    ? '当前请求没有可执行的浏览器输出目标。请选择 MP3、M4A 或 AAC，或复制本机 FFmpeg 命令。'
-    : runtime.state !== 'ready'
-      ? '浏览器导出需要由 pnpm 锁定且已校验完整性的本地媒体运行时。可先继续编辑或复制同一份本机 FFmpeg 计划。'
-      : risks.some((item) => item.requiresConfirmation)
-        ? `检测到 ${risks.filter((item) => item.requiresConfirmation).length} 项副本影响；勾选“我已知晓，坚持导出”后可继续。`
-        : requiresTranscode
-          ? `将转换为 ${resolved.toUpperCase()} 并应用 ${request.quality} 预设。`
-          : '将以流复制方式写入元信息，不重新编码音频。'
+  const summary = trimValidationError
+    ? `截取范围无效：${trimValidationError}`
+    : !resolved
+      ? '当前请求没有可执行的浏览器输出目标。请选择 MP3、M4A 或 AAC，或复制本机 FFmpeg 命令。'
+      : runtime.state !== 'ready'
+        ? '浏览器导出需要由 pnpm 锁定且已校验完整性的本地媒体运行时。可先继续编辑或复制同一份本机 FFmpeg 计划。'
+        : risks.some((item) => item.requiresConfirmation)
+          ? `检测到 ${risks.filter((item) => item.requiresConfirmation).length} 项副本影响；勾选“我已知晓，坚持导出”后可继续。`
+          : requiresTranscode
+            ? trim
+              ? `将截取 ${formatAudioTime(trim.startSeconds)}–${formatAudioTime(trim.endSeconds)}，并转换为 ${resolved.toUpperCase()}、应用 ${request.quality} 预设。`
+              : `将转换为 ${resolved.toUpperCase()} 并应用 ${request.quality} 预设。`
+            : '将以流复制方式写入元信息，不重新编码音频。'
 
   return {
     sourceIdentity: item.identity,
@@ -391,6 +426,11 @@ export const buildExportPlan = (
     outputFileName,
     quality: request.quality,
     requiresTranscode,
+    ...(trim ? { trim } : {}),
+    ...(trim && item.technical?.duration !== undefined
+      ? { trimSourceDuration: item.technical.duration }
+      : {}),
+    ...(trimValidationError ? { trimValidationError } : {}),
     engine: runtime.state === 'ready' ? 'browser-runtime' : 'local-ffmpeg',
     runnable,
     summary: `${requestedFormat.toUpperCase()}: ${summary}`,
@@ -415,6 +455,9 @@ export const exportPlanFingerprint = (plan: ExportPlan): string =>
     outputFileName: plan.outputFileName,
     quality: plan.quality,
     requiresTranscode: plan.requiresTranscode,
+    trim: plan.trim,
+    trimSourceDuration: plan.trimSourceDuration,
+    trimValidationError: plan.trimValidationError,
     engine: plan.engine,
     runnable: plan.runnable,
     runtimeVersion: plan.runtimeVersion,

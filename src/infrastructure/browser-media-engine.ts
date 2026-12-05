@@ -42,6 +42,7 @@ import type {
 
 import { debugMediaLog, isExpectedMuxingQueueDelay, type MediaTool } from './media-debug'
 import {
+  formatDuration,
   parseVerifiedFfprobeResult,
   primaryAudioCodec,
   streamsOf,
@@ -615,6 +616,17 @@ export const assertOutputProbe = (plan: ExportPlan, document: FfprobeDocument): 
   if (shouldVerifyOutputAudioCodec(plan.resolvedFormat, plan.requiresTranscode)) {
     if (codec !== verification.probe.expectedAudioCodec) {
       throw new Error('导出文件的音频编码与预检目标不一致，已取消下载。')
+    }
+  }
+
+  if (plan.trim) {
+    const duration = formatDuration(document)
+    if (duration === undefined) {
+      throw new Error('导出文件未通过 FFprobe 时长验证，已取消下载。')
+    }
+    const drift = Math.abs(duration - plan.trim.durationSeconds)
+    if (drift > verification.probe.trimDurationToleranceSeconds) {
+      throw new Error('导出文件的时长与请求截取范围不一致，已取消下载。')
     }
   }
 }

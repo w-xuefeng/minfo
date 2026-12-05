@@ -117,6 +117,51 @@ describe('survivingCovers', () => {
     )
   })
 
+  it('uses an audio filter and an encoder for a non-empty audio trim', () => {
+    const trimmedPlan: ExportPlan = {
+      ...plan,
+      requiresTranscode: true,
+      trim: { startSeconds: 12, endSeconds: 47, durationSeconds: 35 },
+    }
+
+    const argumentsList = buildFfmpegArguments(trimmedPlan, emptyDraft(), emptyDraft(), {
+      source: 'input.mp3',
+      covers: [],
+      output: 'output.mp3',
+    })
+
+    expect(argumentsList).toEqual(
+      expect.arrayContaining([
+        '-i',
+        'input.mp3',
+        '-filter:a',
+        'atrim=start=12:duration=35,asetpts=PTS-STARTPTS',
+        '-c:a',
+        'libmp3lame',
+      ]),
+    )
+    expect(argumentsList).not.toEqual(expect.arrayContaining(['-c:a', 'copy']))
+    expect(argumentsList.indexOf('-filter:a')).toBeGreaterThan(
+      argumentsList.indexOf('input.mp3'),
+    )
+  })
+
+  it('keeps fractional trim boundaries in the FFmpeg filter', () => {
+    const trimmedPlan: ExportPlan = {
+      ...plan,
+      requiresTranscode: true,
+      trim: { startSeconds: 0, endSeconds: 125.9, durationSeconds: 125.9 },
+    }
+
+    const argumentsList = buildFfmpegArguments(trimmedPlan, emptyDraft(), emptyDraft(), {
+      source: 'input.mp3',
+      covers: [],
+      output: 'output.mp3',
+    })
+
+    expect(argumentsList).toContain('atrim=start=0:duration=125.9,asetpts=PTS-STARTPTS')
+  })
+
   it('uses the M4A lyrics capability instead of emitting ID3-style language helpers', () => {
     const m4aPlan: ExportPlan = {
       ...plan,

@@ -251,6 +251,54 @@ describe('renderFfmpegCommand', () => {
     expect(script).toContain("EXPECTED_EXTENSION='aac'")
   })
 
+  it('uses the same trim filter and forced encoding in a stable local script', () => {
+    const script = renderFfmpegCommand({
+      dialect: 'posix',
+      plan: {
+        ...plan,
+        format: 'original',
+        requestedExtension: 'mp3',
+        resolvedFormat: 'mp3',
+        outputFileName: 'source (MINFO).mp3',
+        requiresTranscode: true,
+        trim: { startSeconds: 2, endSeconds: 5, durationSeconds: 3 },
+      },
+      draft: emptyDraft(),
+      originalDraft: emptyDraft(),
+      sourceName: 'source.mp3',
+      customFormat: '',
+      allowOverwrite: false,
+      paths: {
+        sourcePath: '/music/source.mp3',
+        outputPath: '/music/output.mp3',
+        coverPaths: {},
+      },
+    })
+
+    expect(script).toContain("'-filter:a' 'atrim=start=2:duration=3,asetpts=PTS-STARTPTS'")
+    expect(script).toContain("'-c:a' 'libmp3lame'")
+    expect(script).not.toContain("'-c:a' 'copy'")
+  })
+
+  it('does not silently render an untrimmed command for an invalid trim plan', () => {
+    expect(() =>
+      renderFfmpegCommand({
+        dialect: 'posix',
+        plan: { ...plan, trimValidationError: '截取结束时间不能早于开始时间。' },
+        draft: emptyDraft(),
+        originalDraft: emptyDraft(),
+        sourceName: 'source.mp3',
+        customFormat: '',
+        allowOverwrite: false,
+        paths: {
+          sourcePath: '/music/source.mp3',
+          outputPath: '/music/output.m4a',
+          coverPaths: {},
+        },
+      }),
+    ).toThrow('截取范围无效')
+  })
+
   it('uses the selected M4A lyrics capability in local scripts', () => {
     const original = {
       ...emptyDraft(),

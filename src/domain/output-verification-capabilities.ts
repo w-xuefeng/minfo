@@ -25,6 +25,8 @@ export interface OutputVerificationCapability {
     readonly acceptedContainerNames: readonly string[]
     readonly expectedAudioCodec: 'mp3' | 'aac'
     readonly audioCodecReadback: AudioCodecReadback
+    /** Maximum FFprobe duration drift allowed for a re-encoded trim. */
+    readonly trimDurationToleranceSeconds: number
   }
   readonly standardMetadata: {
     readonly reader: StandardMetadataReadback
@@ -75,6 +77,7 @@ export const outputVerificationCapabilitiesByFormat = {
       acceptedContainerNames: ['mp3'],
       expectedAudioCodec: 'mp3',
       audioCodecReadback: 'when-transcoded',
+      trimDurationToleranceSeconds: 0.5,
     },
     standardMetadata: {
       reader: 'music-metadata-common',
@@ -97,6 +100,7 @@ export const outputVerificationCapabilitiesByFormat = {
       acceptedContainerNames: ['m4a', 'mp4', 'mov'],
       expectedAudioCodec: 'aac',
       audioCodecReadback: 'when-transcoded',
+      trimDurationToleranceSeconds: 0.5,
     },
     standardMetadata: {
       reader: 'music-metadata-common',
@@ -123,6 +127,7 @@ export const outputVerificationCapabilitiesByFormat = {
       acceptedContainerNames: ['aac', 'adts'],
       expectedAudioCodec: 'aac',
       audioCodecReadback: 'always',
+      trimDurationToleranceSeconds: 0.5,
     },
     standardMetadata: {
       reader: 'ffprobe-format-tags',

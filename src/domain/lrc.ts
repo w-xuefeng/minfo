@@ -75,3 +75,29 @@ export const parseLyricsPreview = (lyrics: string): LyricsPreview => {
     unmarkedLines,
   }
 }
+
+/**
+ * Returns the latest timestamp group that has started at `playbackMilliseconds`.
+ * The source order of simultaneous events is retained, while timestamp lookup is
+ * intentionally independent of the original LRC line order.
+ */
+export const activeTimelineEvents = (
+  events: readonly LyricsTimelineEvent[],
+  playbackMilliseconds: number,
+): readonly LyricsTimelineEvent[] => {
+  if (!Number.isFinite(playbackMilliseconds) || playbackMilliseconds < 0) return []
+
+  let activeTimestamp: number | undefined
+  for (const event of events) {
+    if (
+      event.milliseconds <= playbackMilliseconds &&
+      (activeTimestamp === undefined || event.milliseconds > activeTimestamp)
+    ) {
+      activeTimestamp = event.milliseconds
+    }
+  }
+
+  return activeTimestamp === undefined
+    ? []
+    : events.filter((event) => event.milliseconds === activeTimestamp)
+}

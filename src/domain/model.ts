@@ -1,4 +1,5 @@
 import { browserOutputFormatIds } from './audio-formats'
+import type { AudioTrimRange, AudioTrimRequest } from './audio-trim'
 import type { BrowserOutputFormat } from './audio-formats'
 
 /** @deprecated Prefer `browserOutputFormatIds` from `audio-formats`. */
@@ -118,6 +119,8 @@ export interface ExportRequest {
   readonly quality: AudioQualityPreset
   readonly outputBaseName: string
   readonly allowOverwrite: boolean
+  /** Optional while older callers construct requests without audio trimming. */
+  readonly trim?: AudioTrimRequest
 }
 
 export type ExportRiskKind =
@@ -129,6 +132,7 @@ export type ExportRiskKind =
   | 'cover-capacity'
   | 'lyrics-structure'
   | 'metadata-write'
+  | 'audio-trim'
 
 export interface ExportRisk {
   readonly id: string
@@ -148,6 +152,12 @@ export interface ExportPlan {
   readonly outputFileName: string
   readonly quality: AudioQualityPreset
   readonly requiresTranscode: boolean
+  /** Present only for a valid, non-zero audio interval. */
+  readonly trim?: AudioTrimRange
+  /** Captured so reinspection of a source duration invalidates stale plans. */
+  readonly trimSourceDuration?: number
+  /** User-visible range error which makes this plan non-runnable. */
+  readonly trimValidationError?: string
   readonly engine: 'browser-runtime' | 'local-ffmpeg'
   readonly runnable: boolean
   readonly summary: string

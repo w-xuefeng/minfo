@@ -283,13 +283,14 @@ const restoreDisc = (): void => {
       </div>
     </section>
 
-    <section class="panel form-section" aria-labelledby="track-heading">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">编排信息</p>
-          <h2 id="track-heading">曲目与碟片</h2>
-        </div>
-      </div>
+    <details class="panel advanced-tags track-details">
+      <summary>
+        <span>
+          <span class="eyebrow">编排信息</span>
+          <strong role="heading" aria-level="2">曲目与碟片</strong>
+        </span>
+        <span>可选</span>
+      </summary>
       <div class="number-pairs">
         <div class="number-pair">
           <span class="field-label">曲目</span>
@@ -364,7 +365,7 @@ const restoreDisc = (): void => {
           <span v-if="errorFor('discNo')" class="field-error">{{ errorFor('discNo') }}</span>
         </div>
       </div>
-    </section>
+    </details>
 
     <section class="panel form-section">
       <LyricsSlotManager

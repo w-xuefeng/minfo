@@ -110,7 +110,7 @@ const localPlan = (request: LocalCommandRequest, extension: StableOutputFormat):
   return {
     ...request.plan,
     resolvedFormat: extension,
-    requiresTranscode: sourceExtension !== extension,
+    requiresTranscode: sourceExtension !== extension || Boolean(request.plan.trim),
   }
 }
 
@@ -140,6 +140,7 @@ export const replacementCoversForLocalCommand = (
 
 const buildCustomFormatArguments = (
   request: LocalCommandRequest,
+  plan: ExportPlan,
   covers: readonly CoverArtwork[],
   coverPaths: readonly string[],
   output: string,
@@ -147,6 +148,12 @@ const buildCustomFormatArguments = (
 ): string[] => {
   const args = ['-hide_banner', '-nostdin', '-i', '__MINFO_SOURCE__']
   coverPaths.forEach((cover) => args.push('-i', cover))
+  if (plan.trim) {
+    args.push(
+      '-filter:a',
+      `atrim=start=${plan.trim.startSeconds}:duration=${plan.trim.durationSeconds},asetpts=PTS-STARTPTS`,
+    )
+  }
   args.push('-map', '0:a:0', '-map_metadata', '0')
   if (preserveAllSourceVideoStreams) {
     args.push('-map', '0:v?')
@@ -183,6 +190,9 @@ const originalCoverLayoutIsRetained = (request: LocalCommandRequest): boolean =>
   )
 
 const commandArguments = (request: LocalCommandRequest): RenderedArguments => {
+  if (request.plan.trimValidationError) {
+    throw new Error(`截取范围无效：${request.plan.trimValidationError}`)
+  }
   const extension = localTargetExtension(request)
   const hasUnmappedEmbeddedCover = survivingCovers(request.draft, request.originalDraft).some(
     (cover) => cover.source === 'embedded' && cover.sourceIndex === undefined,
@@ -202,6 +212,7 @@ const commandArguments = (request: LocalCommandRequest): RenderedArguments => {
     return {
       args: buildCustomFormatArguments(
         request,
+        request.plan,
         covers,
         coverPaths,
         output,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseVerifiedFfprobeResult } from './ffprobe-result'
+import { formatDuration, parseVerifiedFfprobeResult } from './ffprobe-result'
 
 const verifiedMp3 = JSON.stringify({
   format: { format_name: 'mp3' },
@@ -35,5 +35,12 @@ describe('parseVerifiedFfprobeResult', () => {
     expect(() => parseVerifiedFfprobeResult(0, '{not JSON}')).toThrow(
       'FFprobe 输出不是可验证的 JSON。',
     )
+  })
+
+  it('reads only finite non-negative format durations', () => {
+    expect(formatDuration({ format: { duration: '3.125' } })).toBe(3.125)
+    expect(formatDuration({ format: { duration: 0 } })).toBe(0)
+    expect(formatDuration({ format: { duration: '-1' } })).toBeUndefined()
+    expect(formatDuration({ format: { duration: 'NaN' } })).toBeUndefined()
   })
 })

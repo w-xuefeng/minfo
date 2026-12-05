@@ -17,6 +17,7 @@ describe('output verification capabilities', () => {
       const capability = outputVerificationCapabilityFor(format)
       expect(capability).toBe(outputVerificationCapabilitiesByFormat[format])
       expect(capability.probe.acceptedContainerNames.length).toBeGreaterThan(0)
+      expect(capability.probe.trimDurationToleranceSeconds).toBeGreaterThan(0)
       expect(capability.standardMetadata.multiValueSeparator.trim()).not.toBe('')
       expect(capability.covers.allowUnmappedSourceVisualStreamCopy).toBe(false)
 

@@ -338,4 +338,31 @@ describe('output verification capability integration', () => {
       }),
     ).toThrow('音频编码')
   })
+
+  it('requires the output duration to match a requested audio trim', () => {
+    const trimmedPlan: ExportPlan = {
+      ...plan(),
+      requiresTranscode: true,
+      trim: { startSeconds: 10, endSeconds: 30, durationSeconds: 20 },
+    }
+
+    expect(() =>
+      assertOutputProbe(trimmedPlan, {
+        format: { format_name: 'mp3', duration: '20.4' },
+        streams: [{ codec_type: 'audio', codec_name: 'mp3' }],
+      }),
+    ).not.toThrow()
+    expect(() =>
+      assertOutputProbe(trimmedPlan, {
+        format: { format_name: 'mp3', duration: '22.1' },
+        streams: [{ codec_type: 'audio', codec_name: 'mp3' }],
+      }),
+    ).toThrow('时长与请求截取范围不一致')
+    expect(() =>
+      assertOutputProbe(trimmedPlan, {
+        format: { format_name: 'mp3' },
+        streams: [{ codec_type: 'audio', codec_name: 'mp3' }],
+      }),
+    ).toThrow('时长验证')
+  })
 })

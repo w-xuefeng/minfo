@@ -290,6 +290,17 @@ export const buildFfmpegArguments = (
     args.push('-i', cover)
   }
 
+  // Filter only the audio stream. Output-side `-ss` / `-t` applies timestamps
+  // to attached pictures too, which can silently drop retained or replacement
+  // artwork. `atrim` preserves our explicit picture maps while forcing an
+  // exact decode/re-encode path for the requested audio boundary.
+  if (plan.trim) {
+    args.push(
+      '-filter:a',
+      `atrim=start=${plan.trim.startSeconds}:duration=${plan.trim.durationSeconds},asetpts=PTS-STARTPTS`,
+    )
+  }
+
   args.push('-map', '0:a:0', '-map_metadata', '0')
   if (preserveAllSourceVideoStreams) {
     args.push('-map', '0:v?')
@@ -307,7 +318,7 @@ export const buildFfmpegArguments = (
     })
   }
 
-  if (plan.requiresTranscode) {
+  if (plan.requiresTranscode || plan.trim) {
     const quality = qualityFor(plan.resolvedFormat, plan.quality)
     args.push('-c:a', quality.encoder, ...quality.arguments)
   } else {

@@ -13,6 +13,7 @@ import {
 
 import ExportPanel from './components/ExportPanel.vue'
 import ExportFormatSelector from './components/ExportFormatSelector.vue'
+import AudioTrimPanel from './components/AudioTrimPanel.vue'
 import ConflictPanel from './components/ConflictPanel.vue'
 import FileDropzone from './components/FileDropzone.vue'
 import MetadataEditor from './components/MetadataEditor.vue'
@@ -20,6 +21,7 @@ import QueueSidebar from './components/QueueSidebar.vue'
 import TechnicalSummary from './components/TechnicalSummary.vue'
 import { createWorkspace } from '@/application/workspace'
 import { defaultOutputBaseName } from '@/domain/format'
+import { defaultAudioTrimRequest } from '@/domain/audio-trim'
 import { formCapabilitiesForOutput } from '@/domain/editable-form-capabilities'
 import type { CoverArtwork, ExportPlan, ExportRequest, MetadataDraft } from '@/domain/model'
 import type { RawTagConflict } from '@/application/metadata-diff'
@@ -33,6 +35,7 @@ const exportRequest = ref<ExportRequest>({
   quality: 'high',
   outputBaseName: '',
   allowOverwrite: false,
+  trim: defaultAudioTrimRequest(),
 })
 
 const selected = workspace.selected
@@ -118,6 +121,7 @@ watch(
       quality: 'high',
       outputBaseName: defaultOutputBaseName(selected.value.identity.name),
       allowOverwrite: false,
+      trim: defaultAudioTrimRequest(),
     }
   },
 )
@@ -308,6 +312,16 @@ onBeforeUnmount(() => {
 
                 <ConflictPanel :conflicts="conflicts" @resolve="resolveConflict" />
               </template>
+
+              <AudioTrimPanel
+                v-if="selected.status !== 'processing'"
+                :file="selected.file"
+                :covers="selected.draft.covers"
+                :lyrics-slots="selected.draft.lyricsSlots"
+                :duration="selected.technical?.duration"
+                :trim="exportRequest.trim"
+                @update-trim="applyRequest({ ...exportRequest, trim: $event })"
+              />
 
               <ExportPanel
                 :item="selected"

@@ -14,6 +14,7 @@ import {
 } from './metadata-diff'
 import { validateDraft, type FieldValidation } from '@/domain/metadata-validation'
 import { getExtension } from '@/domain/format'
+import { defaultAudioTrimRequest, formatAudioTime } from '@/domain/audio-trim'
 import { duplicateLyricsLanguages, normalizeLyricsSlots } from '@/domain/lyrics'
 import { emptyDraft } from '@/domain/model'
 import type {
@@ -499,6 +500,14 @@ export const createWorkspace = (): Workspace => {
           -(plan.requestedExtension?.length ?? 0) - 1,
         ),
         allowOverwrite: false,
+        trim: plan.trim
+          ? {
+              enabled: true,
+              startTime: formatAudioTime(plan.trim.startSeconds),
+              endTime: formatAudioTime(plan.trim.endSeconds),
+              endAtSourceEnd: plan.trim.endSeconds === plan.trimSourceDuration,
+            }
+          : defaultAudioTrimRequest(),
       },
       runtime.value,
     )
